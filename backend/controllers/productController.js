@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const Sale = require('../models/Sale');
 const Purchase = require('../models/Purchase');
@@ -136,7 +137,7 @@ exports.updateProduct = async (req, res) => {
 
     const { name, category, costPrice, sellingPrice, price, stock, reorderLevel, reorderQuantity, sku, isActive } = req.body;
 
-    if (!name || !name.trim()) {
+    if (typeof name !== 'string' || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Product name is required.' });
     }
 
@@ -147,16 +148,27 @@ exports.updateProduct = async (req, res) => {
 
     const finalSellingPrice = sellingPrice !== undefined ? Number(sellingPrice) : Number(price || 0);
     const finalCostPrice = costPrice !== undefined ? Number(costPrice) : Math.round(finalSellingPrice * 0.7);
+    if (!Number.isFinite(finalSellingPrice) || !Number.isFinite(finalCostPrice) || finalSellingPrice < 0 || finalCostPrice < 0) {
+      return res.status(400).json({ success: false, message: 'Cost price and selling price must be valid non-negative numbers.' });
+    }
 
     const oldStock = product.stock;
     product.name = name.trim();
-    product.category = category.trim();
+    product.category = typeof category === 'string' && category.trim() ? category.trim() : 'General';
     product.costPrice = finalCostPrice;
     product.sellingPrice = finalSellingPrice;
     product.price = finalSellingPrice;
     product.stock = stockNum;
-    if (reorderLevel !== undefined) product.reorderLevel = Number(reorderLevel);
-    if (reorderQuantity !== undefined) product.reorderQuantity = Number(reorderQuantity);
+    if (reorderLevel !== undefined) {
+      const value = Number(reorderLevel);
+      if (!Number.isFinite(value) || value < 0) return res.status(400).json({ success: false, message: 'Reorder level must be a non-negative number.' });
+      product.reorderLevel = value;
+    }
+    if (reorderQuantity !== undefined) {
+      const value = Number(reorderQuantity);
+      if (!Number.isFinite(value) || value < 0) return res.status(400).json({ success: false, message: 'Reorder quantity must be a non-negative number.' });
+      product.reorderQuantity = value;
+    }
     if (sku !== undefined) product.sku = sku.trim();
     if (isActive !== undefined) product.isActive = Boolean(isActive);
 
