@@ -29,10 +29,14 @@ exports.getPayments = async (req, res) => {
       }
     }
     if (search) {
-      query.$or = [
-        { partyName: { $regex: search, $options: 'i' } },
-        { referenceNumber: { $regex: search, $options: 'i' } },
-        { notes: { $regex: search, $options: 'i' } }
+      // Preserve the tenant predicate, including business-scoped $or filters.
+      query.$and = [
+        ...(query.$and || []),
+        { $or: [
+          { partyName: { $regex: search, $options: 'i' } },
+          { referenceNumber: { $regex: search, $options: 'i' } },
+          { notes: { $regex: search, $options: 'i' } }
+        ] }
       ];
     }
 
