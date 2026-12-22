@@ -40,10 +40,20 @@ userSchema.pre('save', async function (next) {
 
 // Compare entered password with hashed password in DB
 userSchema.methods.matchPassword = async function (enteredPassword) {
-  if (!this.password) return false;
-  // Support legacy plain text fallback for backward compatibility
-  if (this.password === enteredPassword) return true;
-  return await bcrypt.compare(enteredPassword, this.password);
+  if (!this.password || typeof enteredPassword !== 'string') return false;
+
+  // Verify modern bcrypt hashes. Upgrade legacy plaintext credentials after
+  // a successful comparison so old accounts remain usable without retaining
+  // plaintext passwords in the database.
+  const isBcryptHash = /^\$2[aby]\$\d{2}\$/.test(this.password);
+  if (isBcryptHash) {
+    return bcrypt.compare(enteredPassword, this.password);
+  }
+  if (this.password !== enteredPassword) return false;
+
+  this.password = enteredPassword;
+  await this.save();
+  return true;
 };
 
 module.exports = mongoose.model('User', userSchema);
