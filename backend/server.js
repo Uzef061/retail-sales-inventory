@@ -16,7 +16,6 @@ if (!process.env.MONGODB_URI) {
 
 const connectDB = require('./database/db');
 const seedData = require('./database/seed');
-const { ensureDemoUsers } = seedData;
 const { protect, authorize, optionalProtect, validateSecurityConfig } = require('./middleware/authMiddleware');
 
 const authRoutes = require('./routes/auth');
@@ -40,9 +39,23 @@ const ledgerRoutes = require('./routes/ledger');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Middleware
-app.use(cors());
-app.use(express.json());
+// Middleware: allow same-origin requests and explicitly configured frontend origins.
+const allowedOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+if (process.env.NODE_ENV !== 'production') {
+  allowedOrigins.push('http://localhost:3000', 'http://localhost:5173', 'http://127.0.0.1:3000', 'http://127.0.0.1:5173');
+}
+const allowedOriginSet = new Set(allowedOrigins);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOriginSet.has(origin)) return callback(null, true);
+    return callback(new Error('Origin is not allowed by CORS'));
+  },
+  credentials: true
+}));
+app.use(express.json({ limit: '1mb' }));
 
 // 1. REST API Routes
 app.use('/api/auth', authRoutes);
@@ -134,7 +147,7 @@ app.get('*', (req, res) => {
 // Standardized Error handling middleware
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(500).json({ success: false, message: 'Internal Server Error', error: err.message });
+  res.status(500).json({ success: false, message: 'Internal Server Error' });
 });
 
 const checkPortAvailable = (port) => {
@@ -174,7 +187,11 @@ const startServer = async () => {
   }
 
   await connectDB();
-  await ensureDemoUsers();
+  // Demo credentials are opt-in for non-production environments only.
+  if (process.env.NODE_ENV !== 'production' && process.env.DEMO_MODE === 'true') {
+    const { ensureDemoUsers } = seedData;
+    await ensureDemoUsers();
+  }
   
   const server = http.createServer(app);
 
