@@ -170,3 +170,18 @@ Open your browser at: `http://localhost:3000`
 1. **Automated Stock Deduction**: Submitting a sale in the Sales section validates stock sufficiency, reduces `Product.stock`, and saves `Sale` to MongoDB.
 2. **Auto Database Fallback**: If MongoDB is installed locally on `27017`, it connects automatically. If not detected, an embedded `mongodb-memory-server` launches dynamically.
 3. **1-Click Reset**: Click "Reset Demo Data" in the sidebar to return all products, customers, and sales to default seed state anytime.
+
+
+## Production configuration
+
+Create `backend/.env` from `.env.example`. Set a strong, unique `JWT_SECRET`, a valid `MONGODB_URI`, and `NODE_ENV=production`. Set `CORS_ORIGINS` to a comma-separated allowlist of trusted frontend origins when the frontend is hosted separately. Never commit `.env` files or real credentials. Demo users are created only when `DEMO_MODE=true` in a non-production environment; the destructive demo reset endpoint is disabled in production.
+
+## Flutter mobile app
+
+The companion Flutter client is in `mobile_app/`. Run `flutter pub get`, configure `GOOGLE_SERVER_CLIENT_ID` for Google sign-in, and use the app's API URL setting to point to your backend. Use HTTPS for hosted API traffic.
+
+## Operational notes
+
+- MongoDB replica-set deployments are recommended for multi-document transaction workflows.
+- Back up the database before enabling demo seeding or reset in a development environment.
+- Verify backend API behavior, frontend build, Flutter analysis, and tests against your deployment environment before release.
